@@ -1,0 +1,1490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Order Book Demo</title>
+  <style>
+    *,
+    *::before,
+    *::after {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    :root {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --border: #21262d;
+      --text-primary: #e6edf3;
+      --text-secondary: #8b949e;
+      --bid-color: #3fb950;
+      --bid-bg: rgba(63, 185, 80, 0.12);
+      --bid-bar: rgba(63, 185, 80, 0.25);
+      --ask-color: #f85149;
+      --ask-bg: rgba(248, 81, 73, 0.12);
+      --ask-bar: rgba(248, 81, 73, 0.25);
+      --accent: #58a6ff;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text-primary);
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      min-height: 100vh;
+      padding: 32px 16px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1100px;
+    }
+
+    /* ── Header ── */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 20px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px 12px 0 0;
+    }
+
+    .header-left {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 16px;
+    }
+
+    .header-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .header h1 {
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      color: var(--text-primary);
+    }
+
+    .spread-badge {
+      font-size: 12px;
+      color: var(--text-secondary);
+      background: var(--bg);
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+    }
+
+    .spread-badge span {
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .top-stats {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 11px;
+      color: var(--text-secondary);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 10px;
+    }
+
+    .top-stats strong {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .controls {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 10px;
+    }
+
+    .control-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px 16px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text-primary);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      user-select: none;
+    }
+
+    .btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn.active {
+      border-color: var(--bid-color);
+      background: rgba(63, 185, 80, 0.1);
+      color: var(--bid-color);
+    }
+
+    .btn.warn.active {
+      border-color: #d29922;
+      background: rgba(210, 153, 34, 0.12);
+      color: #d29922;
+    }
+
+    .btn.danger.active {
+      border-color: var(--ask-color);
+      background: rgba(248, 81, 73, 0.1);
+      color: var(--ask-color);
+    }
+
+    .status-pill {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+      text-transform: uppercase;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 3px 10px;
+      color: var(--text-secondary);
+      background: var(--bg);
+    }
+
+    .status-pill.running {
+      color: var(--bid-color);
+      border-color: rgba(63, 185, 80, 0.45);
+    }
+
+    .status-pill.paused {
+      color: #d29922;
+      border-color: rgba(210, 153, 34, 0.4);
+    }
+
+    .status-pill.stopped {
+      color: var(--ask-color);
+      border-color: rgba(248, 81, 73, 0.45);
+    }
+
+    .status-pill.connected {
+      color: var(--bid-color);
+      border-color: rgba(63, 185, 80, 0.45);
+    }
+
+    .status-pill.disconnected {
+      color: var(--ask-color);
+      border-color: rgba(248, 81, 73, 0.45);
+    }
+
+    .mode-label {
+      font-size: 11px;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+    }
+
+    .speed-selector {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .speed-btn {
+      padding: 5px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .speed-btn:hover {
+      color: var(--text-primary);
+      border-color: var(--text-secondary);
+    }
+
+    .speed-btn.active {
+      background: var(--border);
+      color: var(--text-primary);
+      border-color: transparent;
+    }
+
+    /* ── Last Price ── */
+    .last-price-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 10px 20px;
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+    }
+
+    .announcement-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px 20px;
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      border-top: 1px solid var(--border);
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+      color: var(--text-primary);
+    }
+
+    .last-label {
+      font-size: 12px;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .last-value {
+      font-size: 20px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      transition: color 0.3s ease;
+    }
+
+    .last-value.up { color: var(--bid-color); }
+    .last-value.down { color: var(--ask-color); }
+
+    .last-change {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .last-change.up {
+      color: var(--bid-color);
+      background: var(--bid-bg);
+    }
+
+    .last-change.down {
+      color: var(--ask-color);
+      background: var(--ask-bg);
+    }
+
+    /* ── Order Book Grid ── */
+    .book-wrapper {
+      display: flex;      
+      border-left: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      border-radius: 0 0 12px 12px;
+      overflow: hidden;
+      background: var(--surface);
+    }
+
+    .book-side {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    .book-side.bids {
+      border-right: 1px solid var(--border);
+    }
+
+    /* ── Column Headers ── */
+    .col-headers {
+      display: grid;
+      grid-template-columns: 1fr 100px 100px;
+      padding: 8px 16px;
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--text-secondary);
+      border-bottom: 1px solid var(--border);
+      background: var(--bg);
+    }
+
+    .bids .col-headers {
+      grid-template-columns: 100px 100px 1fr;
+      text-align: right;
+    }
+
+    .bids .col-headers > :last-child {
+      text-align: left;
+      padding-left: 16px;
+    }
+
+    .asks .col-headers > :last-child {
+      text-align: right;
+    }
+
+    /* ── Rows ── */
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 100px 100px;
+      padding: 0 16px;
+      height: 40px;
+      align-items: center;
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+      position: relative;
+      transition: background 0.15s ease;
+      cursor: default;
+    }
+
+    .row:hover {
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    .bids .row {
+      grid-template-columns: 100px 100px 1fr;
+      text-align: right;
+    }
+
+    /* ── Volume Bars ── */
+    .row .bar {
+      position: absolute;
+      top: 1px;
+      bottom: 1px;
+      border-radius: 3px;
+      transition: width 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+      pointer-events: none;
+    }
+
+    .asks .row .bar {
+      left: 0;
+      background: var(--ask-bar);
+    }
+
+    .bids .row .bar {
+      right: 0;
+      background: var(--bid-bar);
+    }
+
+    /* Cumulative depth bar */
+    .row .depth-bar {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      opacity: 0.08;
+      pointer-events: none;
+      transition: width 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+    }
+
+    .asks .row .depth-bar {
+      left: 0;
+      background: var(--ask-color);
+    }
+
+    .bids .row .depth-bar {
+      right: 0;
+      background: var(--bid-color);
+    }
+
+    .row .cell {
+      position: relative;
+      z-index: 1;
+    }
+
+    .price-cell {
+      font-weight: 600;
+    }
+
+    .bids .price-cell { color: var(--bid-color); }
+    .asks .price-cell { color: var(--ask-color); }
+
+    .size-cell {
+      color: var(--text-primary);
+    }
+
+    .total-cell {
+      color: var(--text-secondary);
+      font-size: 12px;
+    }
+
+    .bids .total-cell {
+      text-align: left;
+      padding-left: 16px;
+    }
+
+    .asks .total-cell {
+      text-align: right;
+    }
+
+    .book-body {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+    }
+
+    /* ── Side Labels ── */
+    .side-label {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: 4px;
+      margin: 8px 16px;
+    }
+
+    .bids .side-label {
+      color: var(--bid-color);
+      background: var(--bid-bg);
+    }
+
+    .asks .side-label {
+      color: var(--ask-color);
+      background: var(--ask-bg);
+    }
+
+    /* ── Flash animation ── */
+    @keyframes flash-green {
+      0% { background: rgba(63, 185, 80, 0.2); }
+      100% { background: transparent; }
+    }
+
+    @keyframes flash-red {
+      0% { background: rgba(248, 81, 73, 0.2); }
+      100% { background: transparent; }
+    }
+
+    .row.flash-bid {
+      animation: flash-green 0.5s ease-out;
+    }
+
+    .row.flash-ask {
+      animation: flash-red 0.5s ease-out;
+    }
+
+    /* ── Summary Footer ── */
+    .summary {
+      display: flex;
+      justify-content: space-between;
+      padding: 10px 16px;
+      background: var(--bg);
+      border-top: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .summary strong {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .activity-panel {
+      margin-top: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .activity-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--text-secondary);
+      background: var(--bg);
+      font-weight: 600;
+    }
+
+    .activity-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      text-transform: none;
+      letter-spacing: 0;
+      font-weight: 500;
+    }
+
+    .activity-count {
+      font-size: 11px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .activity-filter {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-primary);
+      font-size: 11px;
+      border-radius: 6px;
+      padding: 4px 8px;
+    }
+
+    .activity-list {
+      list-style: none;
+      max-height: 620px;
+      overflow: auto;
+      padding: 8px 10px;
+    }
+
+    .activity-item {
+      display: grid;
+      grid-template-columns: 86px 1fr 90px;
+      gap: 10px;
+      align-items: center;
+      font-size: 12px;
+      padding: 8px 6px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .activity-item:last-child {
+      border-bottom: none;
+    }
+
+    .activity-type {
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      font-size: 10px;
+      text-transform: uppercase;
+      padding: 2px 6px;
+      border-radius: 4px;
+      width: fit-content;
+    }
+
+    .activity-type.new {
+      color: var(--bid-color);
+      background: var(--bid-bg);
+    }
+
+    .activity-type.cancel {
+      color: #d29922;
+      background: rgba(210, 153, 34, 0.12);
+    }
+
+    .activity-type.fill {
+      color: var(--ask-color);
+      background: var(--ask-bg);
+    }
+
+    .activity-time {
+      color: var(--text-secondary);
+      text-align: right;
+      font-size: 11px;
+    }
+
+    /* ── Responsive ── */
+    @media (max-width: 700px) {
+      .book-wrapper {
+        flex-direction: column;
+        height: auto;
+      }
+      .book-side.bids {
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+      .book-body {
+        max-height: 280px;
+      }
+      .header {
+        flex-direction: column;
+        gap: 12px;
+      }
+      .controls {
+        width: 100%;
+        align-items: flex-start;
+      }
+      .control-row {
+        justify-content: flex-start;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <div class="header">
+      <div class="header-left">
+        <h1>Order Book</h1>
+        <div class="header-meta">
+          <div class="spread-badge">Spread: <span id="spread">--</span></div>
+          <div class="top-stats">
+            <span>Orders: <strong id="totalOrders">0</strong></span>
+            <span>Trades: <strong id="totalTrades">0</strong></span>
+          </div>
+        </div>
+      </div>
+      <div class="controls">
+        <div class="control-row">
+          <span class="mode-label" id="modeLabel">Mode: --</span>
+          <span class="status-pill" id="feedStatus">Feed: --</span>
+          <span class="status-pill" id="wsStatus">WS: --</span>
+        </div>
+        <div class="control-row">
+          <button class="btn" id="startBtn">Start</button>
+          <button class="btn danger" id="stopBtn">Stop</button>
+        </div>
+        <div class="speed-selector" id="speedSelector">
+          <button class="speed-btn" data-speed="2000">0.5x</button>
+          <button class="speed-btn active" data-speed="800">1x</button>
+          <button class="speed-btn" data-speed="300">2x</button>
+          <button class="speed-btn" data-speed="100">5x</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="announcement-bar">Is the Axiom Protocol CLOB launching in March?</div>
+
+    <!-- Last Price -->
+    <div class="last-price-bar">
+      <span class="last-label">Last Price</span>
+      <span class="last-value" id="lastPrice">--</span>
+      <span class="last-change" id="lastChange"></span>
+    </div>
+
+    <!-- Book -->
+    <div class="book-wrapper">
+      <!-- Bids (left) -->
+      <div class="book-side bids">
+        <div class="col-headers">
+          <div>Total</div>
+          <div>Shares</div>
+          <div>Price</div>
+        </div>
+        <div class="side-label">BIDS</div>
+        <div id="bidsBody" class="book-body"></div>
+        <div class="summary">
+          <div>Levels: <strong id="bidLevels">0</strong></div>
+          <div>Volume: <strong id="bidVolume">0</strong></div>
+        </div>
+      </div>
+
+      <!-- Asks (right) -->
+      <div class="book-side asks">
+        <div class="col-headers">
+          <div>Price</div>
+          <div>Shares</div>
+          <div>Total</div>
+        </div>
+        <div class="side-label">ASKS</div>
+        <div id="asksBody" class="book-body"></div>
+        <div class="summary">
+          <div>Levels: <strong id="askLevels">0</strong></div>
+          <div>Volume: <strong id="askVolume">0</strong></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="activity-panel">
+      <div class="activity-header">
+        <span>Order Activity</span>
+        <div class="activity-controls">
+          <span class="activity-count">Lines: <strong id="activityCount">0</strong></span>
+          <select id="activityFilter" class="activity-filter">
+            <option value="all">All</option>
+            <option value="fills">Fills</option>
+            <option value="orders">Orders</option>
+          </select>
+        </div>
+      </div>
+      <ul class="activity-list" id="activityList"></ul>
+    </div>
+  </div>
+
+  <script>
+    // ─── Runtime Config ─────────────────────
+    const params = new URLSearchParams(window.location.search);
+    const USE_MOCK = params.get('mock') !== '0';
+    const REST_ORDER_BOOK_URL = (params.get('restOrderBookUrl') || 'http://localhost:9090').replace(/\/+$/, '');
+    const WS_ORDER_BOOK_URL_RAW = (params.get('wsOrderBookUrl') || 'http://localhost:8081').replace(/\/+$/, '');
+    const WS_ORDER_BOOK_URL =
+      WS_ORDER_BOOK_URL_RAW.endsWith('/ws')
+        ? WS_ORDER_BOOK_URL_RAW.replace(/^http/i, 'ws')
+        : WS_ORDER_BOOK_URL_RAW.replace(/^http/i, 'ws') + '/ws';
+
+    // ─── State ──────────────────────────────
+    const NUM_LEVELS = 10;
+    let bids = [];          // [{price, size}] sorted high→low
+    let asks = [];          // [{price, size}] sorted low→high
+    let lastPrice = null;
+    let prevLastPrice = null;
+    let feedStatus = 'stopped'; // running | paused | stopped
+    let startedAt = null;
+    let timer = null;
+    let speed = 800;
+    let ws = null;
+    let wsReconnectTimer = null;
+    const orderIndex = new Map();
+    const activity = [];
+    const MAX_ACTIVITY = 120;
+    let activityFilter = 'all';
+    let totalOrders = 0;
+    let totalTrades = 0;
+
+    // ─── DOM refs ───────────────────────────
+    const bidsBody    = document.getElementById('bidsBody');
+    const asksBody    = document.getElementById('asksBody');
+    const startBtn    = document.getElementById('startBtn');
+    const stopBtn     = document.getElementById('stopBtn');
+    const speedSelector = document.getElementById('speedSelector');
+    const modeLabel   = document.getElementById('modeLabel');
+    const feedStatusEl= document.getElementById('feedStatus');
+    const wsStatusEl  = document.getElementById('wsStatus');
+    const spreadEl    = document.getElementById('spread');
+    const lastPriceEl = document.getElementById('lastPrice');
+    const lastChangeEl= document.getElementById('lastChange');
+    const bidLevelsEl = document.getElementById('bidLevels');
+    const askLevelsEl = document.getElementById('askLevels');
+    const bidVolumeEl = document.getElementById('bidVolume');
+    const askVolumeEl = document.getElementById('askVolume');
+    const totalOrdersEl = document.getElementById('totalOrders');
+    const totalTradesEl = document.getElementById('totalTrades');
+    const activityListEl = document.getElementById('activityList');
+    const activityCountEl = document.getElementById('activityCount');
+    const activityFilterEl = document.getElementById('activityFilter');
+
+    // ─── Formatting ─────────────────────────
+    function fmt(n, d = 2) {
+      return n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+    }
+
+    function fmtMoney(n) {
+      return '$' + fmt(n);
+    }
+
+    function fmtShares(n) {
+      return n.toLocaleString('en-US', { maximumFractionDigits: 0 });
+    }
+
+    function toNum(v) {
+      const n = Number(v);
+      return Number.isFinite(n) ? n : null;
+    }
+
+    function fmtInteger(n) {
+      const val = toNum(n);
+      if (val === null) return '0';
+      return Math.round(val).toLocaleString('en-US');
+    }
+
+    function pushActivity(type, text, ts) {
+      activity.unshift({
+        type,
+        text,
+        at: ts ? new Date(ts) : new Date()
+      });
+      if (activity.length > MAX_ACTIVITY) {
+        activity.length = MAX_ACTIVITY;
+      }
+      renderActivity();
+    }
+
+    function renderActivity() {
+      const visible = activity.filter((entry) => {
+        if (activityFilter === 'fills') return entry.type === 'FILL';
+        if (activityFilter === 'orders') return entry.type === 'NEW' || entry.type === 'CANCEL';
+        return true;
+      });
+
+      activityCountEl.textContent = String(visible.length);
+
+      if (!visible.length) {
+        activityListEl.innerHTML = '<li class="activity-item"><span class="activity-type">--</span><span>No events yet</span><span class="activity-time">--</span></li>';
+        return;
+      }
+
+      activityListEl.innerHTML = visible.map((entry) => {
+        const css = entry.type.toLowerCase();
+        const time = entry.at instanceof Date && !Number.isNaN(entry.at.getTime())
+          ? entry.at.toLocaleTimeString()
+          : '--';
+        return `<li class="activity-item">
+          <span class="activity-type ${css}">${entry.type}</span>
+          <span>${entry.text}</span>
+          <span class="activity-time">${time}</span>
+        </li>`;
+      }).join('');
+    }
+
+    function normalizeBookPrice(value, table) {
+      const n = toNum(value);
+      if (n === null) return null;
+      // CLOB CDC events commonly publish integer cents-like prices.
+      if (table === 'clob_orders' || table === 'clob_books') {
+        return n / 100;
+      }
+      return n;
+    }
+
+    function orderIntentLabel(orderTypeRaw, sideRaw) {
+      const type = String(orderTypeRaw || 'order').toUpperCase();
+      const side = String(sideRaw || '').toUpperCase();
+      return side ? `${type} ${side}` : type;
+    }
+
+    // ─── Seed the book ──────────────────────
+    function seedBook() {
+      const midPrice = 50.0;
+      const tickSize = 0.01;
+      bids = [];
+      asks = [];
+
+      for (let i = 0; i < NUM_LEVELS; i++) {
+        const bidPrice = midPrice - (i + 1) * tickSize;
+        const askPrice = midPrice + (i + 1) * tickSize;
+        const baseBidSize = Math.round((NUM_LEVELS - i) * 5000 + Math.random() * 20000);
+        const baseAskSize = Math.round((NUM_LEVELS - i) * 5000 + Math.random() * 20000);
+        bids.push({ price: Math.round(bidPrice * 100) / 100, size: baseBidSize });
+        asks.push({ price: Math.round(askPrice * 100) / 100, size: baseAskSize });
+      }
+
+      lastPrice = midPrice;
+      prevLastPrice = midPrice;
+    }
+
+    // ─── Mock tick ──────────────────────────
+    function mockTick() {
+      const changes = 3 + Math.floor(Math.random() * 3);
+
+      for (let c = 0; c < changes; c++) {
+        const bi = Math.floor(Math.random() * bids.length);
+        const bidDelta = Math.round((Math.random() - 0.4) * 8000);
+        bids[bi].size = Math.max(100, bids[bi].size + bidDelta);
+
+        const ai = Math.floor(Math.random() * asks.length);
+        const askDelta = Math.round((Math.random() - 0.4) * 8000);
+        asks[ai].size = Math.max(100, asks[ai].size + askDelta);
+      }
+
+      if (Math.random() < 0.15) {
+        const shift = (Math.random() < 0.5 ? -1 : 1) * 0.01;
+        bids.forEach(b => b.price = Math.round((b.price + shift) * 100) / 100);
+        asks.forEach(a => a.price = Math.round((a.price + shift) * 100) / 100);
+        prevLastPrice = lastPrice;
+        lastPrice = Math.round((lastPrice + shift) * 100) / 100;
+      }
+
+      if (Math.random() < 0.3) {
+        const bestBid = bids[0].price;
+        const bestAsk = asks[0].price;
+        prevLastPrice = lastPrice;
+        lastPrice = Math.round((bestBid + (bestAsk - bestBid) * Math.random()) * 100) / 100;
+      }
+
+      render();
+    }
+
+    function startMockFeed() {
+      if (!bids.length || !asks.length) {
+        seedBook();
+        render();
+      }
+      clearInterval(timer);
+      timer = setInterval(mockTick, speed);
+      feedStatus = 'running';
+      if (!startedAt) {
+        startedAt = new Date().toISOString();
+      }
+      updateControls();
+    }
+
+    function stopMockFeed() {
+      clearInterval(timer);
+      timer = null;
+      feedStatus = 'stopped';
+      updateControls();
+    }
+
+    // ─── Render ─────────────────────────────
+    const prevBidSizes = {};
+    const prevAskSizes = {};
+
+    function render() {
+      const sortedBids = [...bids].sort((a, b) => b.price - a.price);
+      const sortedAsks = [...asks].sort((a, b) => a.price - b.price);
+
+      let bidCum = 0;
+      const bidRows = sortedBids.map(b => {
+        bidCum += b.size * b.price;
+        return { ...b, total: bidCum, cumSize: bidCum };
+      });
+
+      let askCum = 0;
+      const askRows = sortedAsks.map(a => {
+        askCum += a.size * a.price;
+        return { ...a, total: askCum, cumSize: askCum };
+      });
+
+      const maxBidSize = Math.max(...sortedBids.map(b => b.size), 1);
+      const maxAskSize = Math.max(...sortedAsks.map(a => a.size), 1);
+      const maxBidCum  = Math.max(bidCum, 1);
+      const maxAskCum  = Math.max(askCum, 1);
+
+      bidsBody.innerHTML = bidRows.map(b => {
+        const barW = (b.size / maxBidSize) * 60;
+        const depthW = (b.cumSize / maxBidCum) * 100;
+        const prevSize = prevBidSizes[b.price] ?? b.size;
+        const flashClass = prevSize !== b.size ? ' flash-bid' : '';
+        prevBidSizes[b.price] = b.size;
+        return `<div class="row${flashClass}">
+          <div class="depth-bar" style="width:${depthW}%"></div>
+          <div class="bar" style="width:${barW}%"></div>
+          <div class="cell total-cell">${fmtMoney(b.total)}</div>
+          <div class="cell size-cell">${fmtShares(b.size)}</div>
+          <div class="cell price-cell">${fmt(b.price)}</div>
+        </div>`;
+      }).join('');
+
+      asksBody.innerHTML = askRows.map(a => {
+        const barW = (a.size / maxAskSize) * 60;
+        const depthW = (a.cumSize / maxAskCum) * 100;
+        const prevSize = prevAskSizes[a.price] ?? a.size;
+        const flashClass = prevSize !== a.size ? ' flash-ask' : '';
+        prevAskSizes[a.price] = a.size;
+        return `<div class="row${flashClass}">
+          <div class="depth-bar" style="width:${depthW}%"></div>
+          <div class="bar" style="width:${barW}%"></div>
+          <div class="cell price-cell">${fmt(a.price)}</div>
+          <div class="cell size-cell">${fmtShares(a.size)}</div>
+          <div class="cell total-cell">${fmtMoney(a.total)}</div>
+        </div>`;
+      }).join('');
+
+      if (sortedBids.length && sortedAsks.length) {
+        const sp = sortedAsks[0].price - sortedBids[0].price;
+        spreadEl.textContent = fmt(sp) + ' (' + (sp / ((sortedAsks[0].price + sortedBids[0].price) / 2) * 100).toFixed(2) + '%)';
+      } else {
+        spreadEl.textContent = '--';
+      }
+
+      if (lastPrice === null) {
+        lastPriceEl.className = 'last-value';
+        lastPriceEl.textContent = '--';
+        lastChangeEl.textContent = '';
+        lastChangeEl.className = 'last-change';
+      } else {
+        lastPriceEl.textContent = fmt(lastPrice);
+        const base = prevLastPrice === null ? lastPrice : prevLastPrice;
+        const diff = lastPrice - base;
+        if (diff > 0) {
+          lastPriceEl.className = 'last-value up';
+          lastChangeEl.className = 'last-change up';
+          lastChangeEl.textContent = '+' + fmt(diff);
+        } else if (diff < 0) {
+          lastPriceEl.className = 'last-value down';
+          lastChangeEl.className = 'last-change down';
+          lastChangeEl.textContent = fmt(diff);
+        } else {
+          lastPriceEl.className = 'last-value';
+          lastChangeEl.textContent = '';
+          lastChangeEl.className = 'last-change';
+        }
+      }
+
+      bidLevelsEl.textContent = sortedBids.length;
+      askLevelsEl.textContent = sortedAsks.length;
+      bidVolumeEl.textContent = fmtShares(sortedBids.reduce((s, b) => s + b.size, 0));
+      askVolumeEl.textContent = fmtShares(sortedAsks.reduce((s, a) => s + a.size, 0));
+      totalOrdersEl.textContent = fmtInteger(totalOrders);
+      totalTradesEl.textContent = fmtInteger(totalTrades);
+    }
+
+    // ─── External source integration ────────
+    function normalizeLevels(levels) {
+      const rawLevels = Array.isArray(levels)
+        ? levels
+        : levels && typeof levels === 'object'
+          ? Object.entries(levels).map(([price, size]) => ({ price, size }))
+          : [];
+      return rawLevels
+        .map(l => {
+          if (Array.isArray(l)) {
+            return { price: toNum(l[0]), size: toNum(l[1]) };
+          }
+          return {
+            price: toNum(l.price ?? l.p),
+            size: toNum(l.size ?? l.q ?? l.qty ?? l.quantity ?? l.amount)
+          };
+        })
+        .filter(l => l.price !== null && l.size !== null && l.size > 0);
+    }
+
+    function setLastPrice(nextLast) {
+      if (nextLast === null) return;
+      prevLastPrice = lastPrice === null ? nextLast : lastPrice;
+      lastPrice = nextLast;
+    }
+
+    function applySnapshot(payload) {
+      const nextBids = normalizeLevels(payload.bids ?? payload.bid ?? payload.buy ?? payload.buys);
+      const nextAsks = normalizeLevels(payload.asks ?? payload.ask ?? payload.sell ?? payload.sells);
+      bids = nextBids;
+      asks = nextAsks;
+
+      const nextLast = toNum(payload.lastPrice ?? payload.last_price ?? payload.price);
+      setLastPrice(nextLast);
+      render();
+    }
+
+    function upsertLevel(side, price, size) {
+      const sideBook = side === 'bid' ? bids : asks;
+      const idx = sideBook.findIndex(l => l.price === price);
+      if (size <= 0) {
+        if (idx !== -1) sideBook.splice(idx, 1);
+        return;
+      }
+      if (idx !== -1) {
+        sideBook[idx].size = size;
+      } else {
+        sideBook.push({ price, size });
+      }
+    }
+
+    function applyUpdate(payload) {
+      const sideRaw = String(payload.side || '').toLowerCase();
+      const side = sideRaw === 'buy' ? 'bid' : sideRaw === 'sell' ? 'ask' : sideRaw;
+      const price = toNum(payload.price);
+      const size = toNum(payload.size ?? payload.qty ?? payload.quantity);
+
+      if ((side === 'bid' || side === 'ask') && price !== null && size !== null) {
+        upsertLevel(side, price, size);
+      }
+
+      const nextLast = toNum(payload.lastPrice ?? payload.last_price ?? payload.tradePrice ?? payload.price_last);
+      setLastPrice(nextLast);
+      render();
+    }
+
+    function adjustLevelByDelta(side, price, delta) {
+      if (!Number.isFinite(delta) || delta === 0) return;
+      const sideBook = side === 'bid' ? bids : asks;
+      const idx = sideBook.findIndex(l => l.price === price);
+      const current = idx === -1 ? 0 : sideBook[idx].size;
+      const next = Math.max(0, current + delta);
+      upsertLevel(side, price, next);
+    }
+
+    function sideToBook(sideRaw) {
+      const side = String(sideRaw || '').toLowerCase();
+      if (side === 'buy' || side === 'bid') return 'bid';
+      if (side === 'sell' || side === 'ask') return 'ask';
+      return null;
+    }
+
+    function applyClobOrderEvent(message) {
+      const row = message?.row;
+      const op = String(message?.op || '').toUpperCase();
+      if (!row || !row.order_id) {
+        console.info('[orderbook] clob_orders ignored (missing row/order_id)', { message });
+        return;
+      }
+
+      const orderId = String(row.order_id);
+      const side = sideToBook(row.side);
+      const price = normalizeBookPrice(row.price, 'clob_orders');
+      const remaining = toNum(row.remaining ?? row.quantity ?? 0);
+      const quantity = toNum(row.quantity ?? row.remaining ?? 0);
+      const status = String(row.status || '').toLowerCase();
+      const prev = orderIndex.get(orderId);
+      const eventTs = row.updated_at || row.created_at;
+      const intent = orderIntentLabel(row.order_type, row.side);
+
+      if (op === 'INSERT' && !prev) {
+        pushActivity(
+          'NEW',
+          `${intent} ${fmtShares(quantity || 0)} @ ${price !== null ? fmt(price) : '--'}`,
+          eventTs
+        );
+      }
+
+      if (prev && prev.side && prev.price !== null && prev.remaining > 0) {
+        const filled = Math.max(0, prev.remaining - (remaining ?? 0));
+        if (filled > 0) {
+          totalTrades += filled;
+          pushActivity('FILL', `${prev.intent || 'ORDER'} ${fmtShares(filled)} @ ${fmt(prev.price)}`, eventTs);
+        }
+        adjustLevelByDelta(prev.side, prev.price, -prev.remaining);
+      }
+
+      const isDelete = op === 'DELETE' || status === 'cancelled' || status === 'filled' || remaining === 0;
+      if (!isDelete && side && price !== null && remaining !== null && remaining > 0) {
+        adjustLevelByDelta(side, price, remaining);
+        orderIndex.set(orderId, { side, price, remaining, intent });
+      } else {
+        if ((status === 'cancelled' || op === 'DELETE') && prev && prev.remaining > 0) {
+          pushActivity('CANCEL', `${prev.intent || 'ORDER'} ${fmtShares(prev.remaining)} @ ${fmt(prev.price)}`, eventTs);
+        }
+        orderIndex.delete(orderId);
+      }
+
+      totalOrders = orderIndex.size;
+
+      console.info('[orderbook] clob_orders applied', {
+        op,
+        orderId,
+        side,
+        price,
+        remaining,
+        status
+      });
+      render();
+    }
+
+    function applyClobBookEvent(message) {
+      const row = message?.row;
+      if (!row) return;
+      const nextLast = normalizeBookPrice(row.last_price, 'clob_books');
+      setLastPrice(nextLast);
+      const rowTradeCount = toNum(row.trade_count);
+      if (rowTradeCount !== null) {
+        totalTrades = rowTradeCount;
+      }
+      const bidCount = toNum(row.bid_count);
+      const askCount = toNum(row.ask_count);
+      if (bidCount !== null && askCount !== null) {
+        totalOrders = bidCount + askCount;
+      }
+      console.info('[orderbook] clob_books applied', {
+        lastPrice: nextLast,
+        bidCount: row.bid_count,
+        askCount: row.ask_count,
+        tradeCount: row.trade_count
+      });
+      render();
+    }
+
+    function handleWsMessage(raw) {
+      const payload =
+        raw?.payload && typeof raw.payload === 'object' ? raw.payload :
+        raw?.data && typeof raw.data === 'object' ? raw.data :
+        raw?.orderBook && typeof raw.orderBook === 'object' ? raw.orderBook :
+        raw?.book && typeof raw.book === 'object' ? raw.book :
+        raw;
+
+      console.info('[orderbook] WS message received', { raw, payload });
+
+      const table = String(payload?.table || raw?.table || '').toLowerCase();
+      if (table === 'clob_orders') {
+        applyClobOrderEvent(payload);
+      } else if (table === 'clob_books') {
+        applyClobBookEvent(payload);
+      } else {
+        const eventType = String(raw?.type || payload?.type || payload?.event || '').toLowerCase();
+        const hasSnapshotShape =
+          Array.isArray(payload?.bids) || Array.isArray(payload?.asks) ||
+          payload?.bid || payload?.ask || payload?.buy || payload?.sell;
+        const hasSingleUpdateShape = payload?.side && payload?.price !== undefined;
+
+        if (eventType === 'snapshot' || hasSnapshotShape) {
+          applySnapshot(payload);
+        } else if (eventType === 'update' || eventType === 'delta' || hasSingleUpdateShape) {
+          applyUpdate(payload);
+        } else {
+          console.info('[orderbook] WS message ignored (unknown shape)', { raw });
+        }
+      }
+
+      const status = raw?.status || payload?.status;
+      if (status === 'running' || status === 'paused' || status === 'stopped') {
+        feedStatus = status;
+        startedAt = raw?.startedAt || raw?.started_at || payload?.startedAt || payload?.started_at || startedAt;
+        updateControls();
+      }
+    }
+
+    function setWsStatus(connected) {
+      wsStatusEl.textContent = connected ? 'WS: connected' : 'WS: disconnected';
+      wsStatusEl.className = 'status-pill ' + (connected ? 'connected' : 'disconnected');
+    }
+
+    function connectWs() {
+      if (USE_MOCK) return;
+      if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
+
+      ws = new WebSocket(WS_ORDER_BOOK_URL);
+      setWsStatus(false);
+
+      ws.onopen = () => {
+        setWsStatus(true);
+      };
+
+      ws.onmessage = async (event) => {
+        try {
+          let data = event.data;
+          if (data instanceof Blob) {
+            data = await data.text();
+          }
+          if (typeof data === 'string') {
+            try {
+              data = JSON.parse(data);
+            } catch {
+              console.info('[orderbook] WS text message received', { text: data });
+              return;
+            }
+          }
+          handleWsMessage(data);
+        } catch (e) {
+          console.error('[orderbook] WS parse error', e);
+        }
+      };
+
+      ws.onerror = () => {
+        setWsStatus(false);
+        console.error('[orderbook] WS connection error', {
+          wsUrl: WS_ORDER_BOOK_URL,
+          origin: window.location.origin,
+          hint: 'Check WS server availability and allowed Origin during handshake.'
+        });
+      };
+
+      ws.onclose = () => {
+        setWsStatus(false);
+        ws = null;
+        clearTimeout(wsReconnectTimer);
+        wsReconnectTimer = setTimeout(connectWs, 2000);
+      };
+    }
+
+    function logNetworkIssue(kind, url, err) {
+      const message = String(err && err.message ? err.message : err || '');
+      const isLikelyCors = message.includes('Failed to fetch');
+      console.error(`[orderbook] ${kind} failed`, {
+        url,
+        origin: window.location.origin,
+        error: message,
+        likelyCors: isLikelyCors,
+        hint: isLikelyCors
+          ? 'Server must return Access-Control-Allow-Origin including http://localhost:3000 (or *), plus needed methods/headers.'
+          : 'Check server status and endpoint path.'
+      });
+    }
+
+    async function postControl(action) {
+      const url = `${REST_ORDER_BOOK_URL}/${action}`;
+      try {
+        const res = await fetch(url, { method: 'POST' });
+        if (!res.ok) {
+          throw new Error(`POST /${action} failed (${res.status})`);
+        }
+        await refreshStatus();
+      } catch (err) {
+        logNetworkIssue(`POST /${action}`, url, err);
+        throw err;
+      }
+    }
+
+    async function refreshStatus() {
+      if (USE_MOCK) return;
+      const url = `${REST_ORDER_BOOK_URL}/status`;
+      try {
+        const res = await fetch(url);
+        if (!res.ok) {
+          throw new Error(`GET /status failed (${res.status})`);
+        }
+        const data = await res.json();
+        if (data && (data.status === 'running' || data.status === 'paused' || data.status === 'stopped')) {
+          feedStatus = data.status;
+        }
+        if (data && typeof data.startedAt === 'string') {
+          startedAt = data.startedAt;
+        }
+        updateControls();
+      } catch (err) {
+        logNetworkIssue('GET /status', url, err);
+        throw err;
+      }
+    }
+
+    function extractOrdersPayload(data) {
+      if (Array.isArray(data)) return data;
+      if (Array.isArray(data?.orders)) return data.orders;
+      if (Array.isArray(data?.data)) return data.data;
+      if (Array.isArray(data?.rows)) return data.rows;
+      return [];
+    }
+
+    async function loadInitialOrders() {
+      if (USE_MOCK) return;
+      const url = `${REST_ORDER_BOOK_URL}/orders`;
+      try {
+        const res = await fetch(url);
+        if (!res.ok) {
+          throw new Error(`GET /orders failed (${res.status})`);
+        }
+        const data = await res.json();
+        const orders = extractOrdersPayload(data);
+
+        bids = [];
+        asks = [];
+        orderIndex.clear();
+
+        for (const raw of orders) {
+          const row =
+            raw?.row && typeof raw.row === 'object' ? raw.row :
+            raw;
+          const orderId = row?.order_id ? String(row.order_id) : null;
+          const side = sideToBook(row?.side);
+          const price = normalizeBookPrice(row?.price, 'clob_orders');
+          const remaining = toNum(row?.remaining ?? row?.quantity ?? row?.qty ?? 0);
+          const intent = orderIntentLabel(row?.order_type, row?.side);
+          if (!side || price === null || remaining === null || remaining <= 0) {
+            continue;
+          }
+
+          adjustLevelByDelta(side, price, remaining);
+          if (orderId) {
+            orderIndex.set(orderId, { side, price, remaining, intent });
+          }
+        }
+
+        totalOrders = orderIndex.size;
+        render();
+        console.info('[orderbook] Initial /orders loaded', {
+          endpoint: url,
+          orders: orders.length,
+          resting: orderIndex.size
+        });
+      } catch (err) {
+        logNetworkIssue('GET /orders', url, err);
+        throw err;
+      }
+    }
+
+    // ─── Controls ───────────────────────────
+    function updateControls() {
+      modeLabel.textContent = USE_MOCK ? 'Mode: mock' : 'Mode: external';
+      if (!USE_MOCK && startedAt) {
+        modeLabel.textContent = `Mode: external (${new Date(startedAt).toLocaleTimeString()})`;
+      }
+
+      feedStatusEl.textContent = `Feed: ${feedStatus}`;
+      feedStatusEl.className = `status-pill ${feedStatus}`;
+
+      if (USE_MOCK) {
+        wsStatusEl.textContent = 'WS: mock';
+        wsStatusEl.className = 'status-pill connected';
+      }
+
+      startBtn.classList.toggle('active', feedStatus === 'running');
+      stopBtn.classList.toggle('active', feedStatus === 'stopped');
+
+      startBtn.disabled = feedStatus === 'running';
+      stopBtn.disabled = feedStatus === 'stopped';
+    }
+
+    startBtn.addEventListener('click', async () => {
+      try {
+        if (USE_MOCK) {
+          if (feedStatus === 'stopped') startedAt = new Date().toISOString();
+          startMockFeed();
+          return;
+        }
+        await postControl('start');
+      } catch (e) {
+        console.error(e);
+      }
+    });
+
+    stopBtn.addEventListener('click', async () => {
+      try {
+        if (USE_MOCK) {
+          stopMockFeed();
+          return;
+        }
+        await postControl('stop');
+      } catch (e) {
+        console.error(e);
+      }
+    });
+
+    // Speed controls are only meaningful in mock mode.
+    document.querySelectorAll('.speed-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.speed-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        speed = parseInt(btn.dataset.speed, 10);
+        if (USE_MOCK && feedStatus === 'running') {
+          startMockFeed();
+        }
+      });
+    });
+
+    activityFilterEl.addEventListener('change', () => {
+      activityFilter = activityFilterEl.value;
+      renderActivity();
+    });
+
+    document.addEventListener('keydown', e => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        if (feedStatus === 'running') {
+          stopBtn.click();
+        } else {
+          startBtn.click();
+        }
+      }
+    });
+
+    // ─── Init ───────────────────────────────
+    bids = [];
+    asks = [];
+    lastPrice = null;
+    prevLastPrice = null;
+    render();
+    renderActivity();
+    updateControls();
+
+    if (USE_MOCK) {
+      speedSelector.style.display = 'flex';
+    } else {
+      speedSelector.style.display = 'none';
+      loadInitialOrders()
+        .catch((e) => {
+          console.error('initial orders fetch failed', e);
+        })
+        .finally(() => {
+          connectWs();
+          refreshStatus().catch((e) => {
+            console.error('status fetch failed', e);
+          });
+        });
+    }
+  </script>
+</body>
+</html>
